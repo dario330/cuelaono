@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>¿Cuela o no cuela?</title>
+<style>
+  :root {
+    --fg: #ffffff;
+    --muted: #a1a1aa;
+    --line: #27272a;
+    --ok: #22c55e;
+    --bad: #ef4444;
+    --focus: #facc15;
+  }
+
+  * { box-sizing: border-box; }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  html, body {
+    margin: 0;
+    min-height: 100%;
+  }
+
+  body {
+    background: #000000;
+    color: var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    transition: background-color .3s ease;
+  }
+
+  body[data-result="ok"] { background: #052e16; }
+  body[data-result="bad"] { background: #2a0a0a; }
+
+  #app {
+    width: 100%;
+    max-width: 560px;
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0 auto;
+    padding: calc(20px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  h1, h2, p { margin: 0; }
+
+  h1 {
+    font-size: clamp(1.9rem, 8vw, 2.6rem);
+    line-height: 1.1;
+  }
+
+  h2 {
+    font-size: clamp(1.5rem, 6vw, 2rem);
+    line-height: 1.2;
+  }
+
+  .eyebrow {
+    color: var(--muted);
+    font-size: .8rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+
+  .lead {
+    color: var(--muted);
+    font-size: 1.02rem;
+    line-height: 1.5;
+  }
+
+  .lead.small { font-size: .9rem; }
+
+  .screen {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 18px;
+  }
+
+  .screen[hidden] { display: none; }
+
+  .btn {
+    appearance: none;
+    width: 100%;
+    min-height: 56px;
+    padding: 15px 18px;
+    border: 2px solid var(--fg);
+    border-radius: 14px;
+    background: var(--fg);
+    color: #000000;
+    font: inherit;
+    font-size: 1.05rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: transform .1s ease, background-color .15s ease, border-color .15s ease,
+      color .15s ease, opacity .15s ease;
+  }
+
+  .btn:active { transform: scale(.98); }
+
+  .btn:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+
+  .btn.secondary {
+    background: transparent;
+    color: var(--fg);
+  }
+
+  .btn:disabled { cursor: default; }
+
+  .btn:disabled:not(.correct):not(.wrong) { opacity: .45; }
+
+  .btn.correct {
+    background: var(--ok);
+    border-color: var(--ok);
+    color: #04140a;
+    opacity: 1;
+  }
+
+  .btn.wrong {
+    background: var(--bad);
+    border-color: var(--bad);
+    color: #1a0000;
+    opacity: 1;
+  }
+
+  .options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .options.stack { grid-template-columns: 1fr; }
+
+  .hud {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--muted);
+    font-size: .92rem;
+    font-weight: 700;
+  }
+
+  .hud[hidden] { display: none; }
+
+  .progress-bar {
+    margin-top: 8px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    width: 0;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--fg);
+    transition: width .25s ease;
+  }
+
+  .claim {
+    font-size: clamp(1.3rem, 5.5vw, 1.7rem);
+    font-weight: 800;
+    line-height: 1.35;
+    outline: none;
+  }
+
+  .feedback {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    background: #0c0c0e;
+  }
+
+  .feedback[hidden] { display: none; }
+
+  .feedback.ok {
+    border-color: var(--ok);
+    background: rgba(34, 197, 94, .12);
+  }
+
+  .feedback.bad {
+    border-color: var(--bad);
+    background: rgba(239, 68, 68, .12);
+  }
+
+  .feedback-title {
+    font-size: 1.1rem;
+    font-weight: 800;
+  }
+
+  .feedback.ok .feedback-title { color: var(--ok); }
+  .feedback.bad .feedback-title { color: var(--bad); }
+
+  .feedback p { line-height: 1.45; }
+
+  .scores {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .score-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 16px;
+    border: 2px solid var(--line);
+    border-radius: 14px;
+    background: #0c0c0e;
+  }
+
+  .score-name {
+    color: var(--muted);
+    font-size: .9rem;
+    font-weight: 700;
+  }
+
+  .score-value {
+    font-size: 2.1rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .score-value span {
+    color: var(--muted);
+    font-size: 1.1rem;
+  }
+
+  .score-title { font-weight: 800; }
+
+  .result-line {
+    color: var(--muted);
+    font-size: 1.05rem;
+    line-height: 1.5;
+  }
+
+  .result-line strong { color: var(--fg); }
+
+  .actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<main id="app">
+  <div class="hud" id="hud" hidden>
+    <span id="hud-left"></span>
+    <span id="hud-right"></span>
+  </div>
+
+  <section class="screen" id="screen-start">
+    <p class="eyebrow">Fútbol · Verdad o mentira</p>
+    <h1>¿Cuela o no cuela?</h1>
+    <p class="lead">8 afirmaciones. Distingue las verdades de las mentiras y demuestra cuánto sabes de fútbol.</p>
+    <div class="options stack">
+      <button class="btn" id="btn-1p" type="button">1 jugador</button>
+      <button class="btn secondary" id="btn-2p" type="button">2 jugadores</button>
+    </div>
+    <p class="lead small">En 2 jugadores os turnáis y pasáis el móvil.</p>
+  </section>
+
+  <section class="screen" id="screen-handoff" hidden>
+    <p class="eyebrow">Cambio de turno</p>
+    <h2 id="handoff-title">Pásale el móvil al Jugador 2</h2>
+    <p class="lead" id="handoff-text">Cuando estés listo, pulsa Empezar.</p>
+    <p class="lead small" id="handoff-score"></p>
+    <button class="btn" id="btn-handoff" type="button">Empezar</button>
+  </section>
+
+  <section class="screen" id="screen-question" hidden>
+    <div>
+      <p class="eyebrow" id="progress-text">Pregunta 1 de 8</p>
+      <div class="progress-bar" aria-hidden="true">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+    </div>
+    <h2 class="claim" id="claim" tabindex="-1"></h2>
+    <div class="options">
+      <button class="btn" id="btn-true" type="button">Verdad</button>
+      <button class="btn" id="btn-false" type="button">Mentira</button>
+    </div>
+    <div class="feedback" id="feedback" hidden aria-live="polite">
+      <p class="feedback-title" id="feedback-title"></p>
+      <p id="explanation"></p>
+      <button class="btn" id="btn-next" type="button">Siguiente</button>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-results" hidden>
+    <p class="eyebrow">Resultado</p>
+    <h1 id="results-title" tabindex="-1"></h1>
+    <div id="results-body"></div>
+    <div class="actions">
+      <button class="btn" id="btn-rematch" type="button">Revancha</button>
+      <button class="btn secondary" id="btn-change" type="button">Cambiar jugadores</button>
+    </div>
+  </section>
+</main>
+
+<script>
+  "use strict";
+
+  const CLAIMS = [
+    {
+      text: "Just Fontaine marcó 13 goles en un solo Mundial.",
+      answer: true,
+      explanation: "Lo hizo con Francia en 1958."
+    },
+    {
+      text: "Maradona ganó el Balón de Oro en 1986.",
+      answer: false,
+      explanation: "Entonces solo podían ganarlo jugadores europeos."
+    },
+    {
+      text: "Lev Yashin es el único portero que ha ganado el Balón de Oro.",
+      answer: true,
+      explanation: "El portero soviético lo ganó en 1963."
+    },
+    {
+      text: "El Mundial de 1950 tuvo una final oficial entre Uruguay y Brasil.",
+      answer: false,
+      explanation: "Se decidió con una liguilla; el famoso \"Maracanazo\" fue su partido decisivo."
+    },
+    {
+      text: "El Nottingham Forest tiene más Copas de Europa que ligas inglesas.",
+      answer: true,
+      explanation: "Tiene dos Copas de Europa (1979 y 1980) y una liga (1978)."
+    },
+    {
+      text: "Se puede marcar gol directamente de saque de banda.",
+      answer: false,
+      explanation: "Si entra en la portería rival, se saca de puerta."
+    },
+    {
+      text: "El gol más rápido de un Mundial masculino llegó a los 11 segundos.",
+      answer: true,
+      explanation: "Lo marcó el turco Hakan Şükür en 2002."
+    },
+    {
+      text: "Johan Cruyff ganó el Mundial de 1974.",
+      answer: false,
+      explanation: "Países Bajos perdió la final contra Alemania Occidental."
+    }
+  ];
+
+  const TOTAL = CLAIMS.length;
+
+  const el = {
+    hud: document.getElementById("hud"),
+    hudLeft: document.getElementById("hud-left"),
+    hudRight: document.getElementById("hud-right"),
+    start: document.getElementById("screen-start"),
+    handoff: document.getElementById("screen-handoff"),
+    question: document.getElementById("screen-question"),
+    results: document.getElementById("screen-results"),
+    btn1p: document.getElementById("btn-1p"),
+    btn2p: document.getElementById("btn-2p"),
+    handoffTitle: document.getElementById("handoff-title"),
+    handoffText: document.getElementById("handoff-text"),
+    handoffScore: document.getElementById("handoff-score"),
+    btnHandoff: document.getElementById("btn-handoff"),
+    progressText: document.getElementById("progress-text"),
+    progressFill: document.getElementById("progress-fill"),
+    claim: document.getElementById("claim"),
+    btnTrue: document.getElementById("btn-true"),
+    btnFalse: document.getElementById("btn-false"),
+    feedback: document.getElementById("feedback"),
+    feedbackTitle: document.getElementById("feedback-title"),
+    explanation: document.getElementById("explanation"),
+    btnNext: document.getElementById("btn-next"),
+    resultsTitle: document.getElementById("results-title"),
+    resultsBody: document.getElementById("results-body"),
+    btnRematch: document.getElementById("btn-rematch"),
+    btnChange: document.getElementById("btn-change")
+  };
+
+  const state = {
+    players: 1,
+    order: [],
+    index: 0,
+    current: 0,
+    scores: [0, 0],
+    answered: false
+  };
+
+  function shuffle(items) {
+    for (let i = items.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [items[i], items[j]] = [items[j], items[i]];
+    }
+    return items;
+  }
+
+  function titleFor(score, total) {
+    const pct = score / total;
+    if (pct === 1) return "Crack";
+    if (pct >= 0.75) return "Muy bien";
+    if (pct >= 0.5) return "Regular";
+    return "A repasar";
+  }
+
+  function showScreen(name) {
+    [["start", el.start], ["handoff", el.handoff], ["question", el.question], ["results", el.results]]
+      .forEach(([id, section]) => { section.hidden = id !== name; });
+    el.hud.hidden = name !== "question";
+    if (name !== "question") document.body.dataset.result = "";
+  }
+
+  function updateHud() {
+    if (state.players === 2) {
+      el.hudLeft.textContent = "Jugador " + (state.current + 1);
+      el.hudRight.textContent = "J1 " + state.scores[0] + " · J2 " + state.scores[1];
+    } else {
+      el.hudLeft.textContent = "Aciertos: " + state.scores[0];
+      el.hudRight.textContent = "";
+    }
+    const answeredSteps = state.index + (state.answered ? 1 : 0);
+    el.progressFill.style.width = (answeredSteps / TOTAL) * 100 + "%";
+  }
+
+  function startGame(players) {
+    state.players = players;
+    state.order = shuffle(CLAIMS.slice());
+    state.index = 0;
+    state.current = 0;
+    state.scores = [0, 0];
+    state.answered = false;
+    renderQuestion();
+  }
+
+  function renderQuestion() {
+    const claim = state.order[state.index];
+
+    state.answered = false;
+    document.body.dataset.result = "";
+
+    el.progressText.textContent = "Pregunta " + (state.index + 1) + " de " + TOTAL;
+    el.claim.textContent = claim.text;
+
+    el.btnTrue.className = "btn";
+    el.btnFalse.className = "btn";
+    el.btnTrue.disabled = false;
+    el.btnFalse.disabled = false;
+
+    el.feedback.hidden = true;
+    el.feedback.className = "feedback";
+    el.feedbackTitle.textContent = "";
+    el.explanation.textContent = "";
+
+    showScreen("question");
+    updateHud();
+    el.claim.focus();
+  }
+
+  function answer(value) {
+    if (state.answered) return;
+
+    const claim = state.order[state.index];
+    const isCorrect = value === claim.answer;
+
+    state.answered = true;
+    if (isCorrect) state.scores[state.current] += 1;
+
+    el.btnTrue.disabled = true;
+    el.btnFalse.disabled = true;
+
+    const correctBtn = claim.answer ? el.btnTrue : el.btnFalse;
+    correctBtn.classList.add("correct");
+
+    if (!isCorrect) {
+      const chosenBtn = value ? el.btnTrue : el.btnFalse;
+      chosenBtn.classList.add("wrong");
+    }
+
+    el.feedback.hidden = false;
+    el.feedback.classList.add(isCorrect ? "ok" : "bad");
+    el.feedbackTitle.textContent = isCorrect ? "✓ ¡Correcto!" : "✗ Fallo";
+    el.explanation.textContent =
+      "Era " + (claim.answer ? "verdad" : "mentira") + ". " + claim.explanation;
+
+    document.body.dataset.result = isCorrect ? "ok" : "bad";
+    el.btnNext.textContent = state.index === TOTAL - 1 ? "Ver resultado" : "Siguiente";
+
+    updateHud();
+    el.btnNext.focus();
+  }
+
+  function next() {
+    if (!state.answered) return;
+
+    state.answered = false;
+    state.index += 1;
+
+    if (state.index >= TOTAL) {
+      showResults();
+      return;
+    }
+
+    if (state.players === 2) {
+      state.current = 1 - state.current;
+      showHandoff();
+    } else {
+      renderQuestion();
+    }
+  }
+
+  function showHandoff() {
+    const nextPlayer = state.current + 1;
+    el.handoffTitle.textContent = "Pásale el móvil al Jugador " + nextPlayer;
+    el.handoffText.textContent = "Jugador " + nextPlayer + ", pulsa Empezar cuando estés listo.";
+    el.handoffScore.textContent =
+      "Marcador: Jugador 1 " + state.scores[0] + " · Jugador 2 " + state.scores[1];
+    showScreen("handoff");
+    el.btnHandoff.focus({ preventScroll: true });
+  }
+
+  function scoreCard(name, score, total) {
+    return (
+      '<div class="score-card">' +
+        '<span class="score-name">' + name + "</span>" +
+        '<span class="score-value">' + score + "<span>/" + total + "</span></span>" +
+        '<span class="score-title">' + titleFor(score, total) + "</span>" +
+      "</div>"
+    );
+  }
+
+  function showResults() {
+    const total = state.players === 2 ? TOTAL / 2 : TOTAL;
+
+    if (state.players === 2) {
+      const [a, b] = state.scores;
+      el.resultsTitle.textContent = a === b ? "¡Empate!" : "¡Gana el Jugador " + (a > b ? 1 : 2) + "!";
+      el.resultsBody.innerHTML =
+        '<div class="scores">' +
+          scoreCard("Jugador 1", a, total) +
+          scoreCard("Jugador 2", b, total) +
+        "</div>";
+    } else {
+      const score = state.scores[0];
+      el.resultsTitle.textContent = titleFor(score, total);
+      el.resultsBody.innerHTML =
+        '<p class="result-line">Has acertado <strong>' + score + " de " + total + "</strong>.</p>";
+    }
+
+    showScreen("results");
+    el.resultsTitle.focus({ preventScroll: true });
+  }
+
+  function showStart() {
+    showScreen("start");
+    el.btn1p.focus({ preventScroll: true });
+  }
+
+  el.btn1p.addEventListener("click", () => startGame(1));
+  el.btn2p.addEventListener("click", () => startGame(2));
+  el.btnHandoff.addEventListener("click", renderQuestion);
+  el.btnTrue.addEventListener("click", () => answer(true));
+  el.btnFalse.addEventListener("click", () => answer(false));
+  el.btnNext.addEventListener("click", next);
+  el.btnRematch.addEventListener("click", () => startGame(state.players));
+  el.btnChange.addEventListener("click", showStart);
+</script>
+</body>
+</html>
